@@ -76,6 +76,7 @@ export function FrameworkSection() {
         <div className="grid lg:grid-cols-[460px_1fr] gap-10 lg:gap-14 items-start">
           <div className="lg:sticky" style={{ top: 96 }}>
             <FrameworkDiagram
+              assemble
               onQuadrantClick={handleQuadrantClick}
               activeQuadrant={activeQuadrant}
             />

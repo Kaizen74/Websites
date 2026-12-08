@@ -66,8 +66,18 @@ for (const id of ['hero', 'questions', 'principles', 'playbook', 'connect', 'abo
 for (const id of ['approach', 'differences', 'framework', 'activators', 'change-levers', 'ai-native']) {
   check('crawler', `home: method section #${id} lives on the playbook, not here`, !home.root.includes(`id="${id}"`));
 }
-const words = home.text.split(' ').length;
-check('crawler', 'home: under 1,700 words in total, FAQ answers included', words < 1700, `${words} words`);
+// The slider's chart side repeats the work side for the visual comparison
+// (hidden from screen readers), so it is not counted twice.
+const chartSide = (() => {
+  const i = home.root.indexOf('data-side="chart"');
+  return i < 0 ? '' : decode(home.root.slice(home.root.lastIndexOf('<div', i), home.root.indexOf('<input', i)));
+})();
+const words = home.text.split(' ').length - (chartSide ? chartSide.split(' ').length : 0);
+check('crawler', 'home: under 1,700 words a reader sees, FAQ answers included', words < 1700, `${words} words`);
+check('crawler', 'home: slider ships both sides as text, the chart side hidden from screen readers',
+  /aria-hidden="true" data-side="chart"/.test(home.root) && /data-side="work"/.test(home.root)
+  && (home.text.match(/Re-key details between systems/g) || []).length === 2 && /REINVENTED|Reinvented/.test(home.text)
+  && /type="range"[^>]*aria-label="Compare the org chart with the work"/.test(home.root));
 check('crawler', 'home: hero names no role, employer or offer',
   !/Strategist|Head of|I help|clients?\b|services?\b|\bhire\b/i.test(sectionText(home, 'hero')) && !/\bSATS\b/.test(sectionText(home, 'hero')));
 for (const phrase of [
@@ -144,6 +154,9 @@ for (const [q, a] of [
 }
 check('crawler', 'playbook: sorter ships in its unanswered state', pb.text.includes('Answer the first question') && !pb.root.includes('aria-pressed="true"'));
 for (const [name, d] of [['home', home], ['playbook', pb]]) {
+  check('crawler', `${name}: shipped HTML hides nothing (no reveal or assembly state before the browser runs)`, !/reveal-(pending|in)|assemble-(pending|in)/.test(d.root));
+}
+for (const [name, d] of [['home', home], ['playbook', pb]]) {
   check('crawler', `${name}: no visitor state baked into HTML`, !/cohort_results|diagnostic_responses/.test(d.root));
 }
 
@@ -172,6 +185,7 @@ for (const t of ['Person', 'ProfilePage', 'WebSite', 'ImageObject', 'FAQPage']) 
 for (const t of ['WebPage', 'Article', 'DefinedTermSet', 'ImageObject']) {
   check('crawler', `playbook JSON-LD has ${t}`, pgraph.some((n) => n['@type'] === t));
 }
+check('crawler', 'only the playbook framework opts in to assembling', (pb.root.match(/data-assemble/g) || []).length === 1 && !/data-assemble/.test(home.root));
 check('crawler', 'home JSON-LD no longer claims the Article or DefinedTermSet', !graph.some((n) => ['Article', 'DefinedTermSet'].includes(n['@type'])));
 check('crawler', 'playbook Person is the home page Person, by @id', pnode('Person')['@id'] === node('Person')['@id']);
 const LI = 'https://www.linkedin.com/in/eric-yim-743910';
@@ -462,6 +476,182 @@ try {
       check('visitor', `${w}px ${path}: face (avatar) loaded and on the first screen`, m.faceInFirstScreen);
       await p.close();
     }
+  }
+
+  // --- motion: quiet reveals and the playbook reading line
+  const motionState = (pg) => pg.evaluate(() => {
+    const targets = [...document.querySelectorAll('main section h2')].map((h) => h.parentElement)
+      .concat([...document.querySelectorAll('main section ol.grid > li, main section ul.grid > li, main section dl.grid > div, main section .card, main [data-testid="activator-card"]')]);
+    return {
+      pending: document.querySelectorAll('.reveal-pending').length,
+      hidden: targets.filter((el) => getComputedStyle(el).opacity !== '1'
+        || [...el.children].some((ch) => getComputedStyle(ch).opacity !== '1')).length,
+      heroPending: document.querySelectorAll('#hero .reveal-pending').length,
+      h1Opacity: getComputedStyle(document.querySelector('h1')).opacity,
+      bar: (() => { const b = document.querySelector('[data-testid="reading-progress"] > div'); return b ? b.style.transform : null; })(),
+    };
+  });
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    for (const path of ['/', '/playbook']) {
+      const mp = await browser.newPage({ viewport: { width: w, height: h } });
+      await mp.goto(BASE + path, { waitUntil: 'load' });
+      await mp.evaluate(() => {
+        window.__cls = 0;
+        new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; }))
+          .observe({ type: 'layout-shift', buffered: true });
+      });
+      await mp.waitForTimeout(700);
+      const before = await motionState(mp);
+      check('visitor', `${w}px ${path}: first screen is visible at once (hero never waits)`, before.heroPending === 0 && before.h1Opacity === '1');
+      check('visitor', `${w}px ${path}: below-the-fold headings and cards wait to reveal`, before.pending > 0, `${before.pending} waiting`);
+      // read the page the way a visitor does, a screen at a time
+      for (let i = 0; i < 80; i++) {
+        // instant steps: the page scrolls smoothly, and overlapping smooth scrolls cut each other short
+        const atEnd = await mp.evaluate(() => { window.scrollBy({ top: Math.round(innerHeight * 0.7), behavior: 'instant' }); return innerHeight + scrollY >= document.documentElement.scrollHeight - 2; });
+        await mp.waitForTimeout(90);
+        if (atEnd) break;
+      }
+      await mp.waitForTimeout(1100);
+      const after = await motionState(mp);
+      check('visitor', `${w}px ${path}: every heading and card is fully visible after reading to the end`, after.pending === 0 && after.hidden === 0, `${after.pending} waiting, ${after.hidden} not opaque`);
+      const cls = await mp.evaluate(() => window.__cls);
+      check('visitor', `${w}px ${path}: reveals cause no layout shift (CLS ${cls.toFixed(3)})`, cls < 0.02);
+      if (path === '/playbook') {
+        check('visitor', `${w}px /playbook: reading line starts empty and fills to the end`, before.bar === 'scaleX(0)' && Number((after.bar || '').replace(/[^\d.]/g, '')) > 0.98, `${before.bar} → ${after.bar}`);
+      } else {
+        check('visitor', `${w}px /: no reading line on the home page`, before.bar === null);
+      }
+      await mp.close();
+    }
+  }
+  // reduced motion: nothing ever waits
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    for (const path of ['/', '/playbook']) {
+      const rp = await ctx.newPage();
+      await rp.goto(BASE + path, { waitUntil: 'load' });
+      await rp.waitForTimeout(600);
+      const n = await rp.evaluate(() => document.querySelectorAll('.reveal-pending').length);
+      check('visitor', `${path}: with reduced motion set, nothing is held back`, n === 0, `${n} waiting`);
+      await rp.close();
+    }
+    await ctx.close();
+  }
+  // --- the framework assembles: apart until well into view, then whole
+  for (const [w, h] of [[1440, 900], [390, 844], [360, 740]]) {
+    const ap = await browser.newPage({ viewport: { width: w, height: h } });
+    await ap.goto(BASE + '/playbook', { waitUntil: 'load' });
+    await ap.evaluate(() => document.fonts.ready);
+    const geo = await ap.evaluate(() => {
+      const r = document.querySelector('#framework [data-assemble]').getBoundingClientRect();
+      return { top: r.top + scrollY, height: r.height };
+    });
+    await ap.evaluate(([g, vh]) => window.scrollTo({ top: g.top - vh + g.height * 0.25, behavior: 'instant' }), [geo, h]);
+    await ap.waitForTimeout(400);
+    const apart = await ap.evaluate(() => {
+      const d = document.querySelector('#framework [data-assemble]');
+      return { pending: d.classList.contains('assemble-pending'),
+        moved: getComputedStyle(d.querySelector('[data-piece="quadrant"]')).translate !== 'none',
+        overflow: document.documentElement.scrollWidth - innerWidth };
+    });
+    check('visitor', `${w}px: framework waits apart until well into view, with no sideways overflow`, apart.pending && apart.moved && apart.overflow <= 0, JSON.stringify(apart));
+    await ap.evaluate(([g, vh]) => window.scrollTo({ top: g.top - (vh - g.height) / 2, behavior: 'instant' }), [geo, h]);
+    await ap.waitForTimeout(1800);
+    const whole = await ap.evaluate(() => {
+      const d = document.querySelector('#framework [data-assemble]');
+      const pieces = [...d.querySelectorAll('[data-piece]')];
+      const core = d.querySelector('[data-piece="core"]').getBoundingClientRect();
+      const grid = d.querySelector('[data-piece="quadrant"]').parentElement.getBoundingClientRect();
+      // every label inside its quarter-disc and clear of the leadership circle
+      const coreR = core.width / 2, cx = core.left + coreR, cy = core.top + coreR;
+      const spills = [];
+      d.querySelectorAll('[data-piece="quadrant"]').forEach((q) => {
+        const r = q.getBoundingClientRect();
+        const inner = { 'quadrant-structure': [r.right, r.bottom], 'quadrant-people': [r.left, r.bottom], 'quadrant-mindset': [r.right, r.top], 'quadrant-process': [r.left, r.top] }[q.dataset.testid];
+        const range = document.createRange(); range.selectNodeContents(q.querySelector('span'));
+        [...range.getClientRects()].forEach((t) => [[t.left, t.top], [t.right, t.top], [t.left, t.bottom], [t.right, t.bottom]].forEach(([x, y]) => {
+          if (Math.hypot(x - inner[0], y - inner[1]) > r.width - 1 || Math.hypot(x - cx, y - cy) < coreR + 1) spills.push(q.dataset.testid);
+        }));
+      });
+      return {
+        inClass: d.classList.contains('assemble-in'),
+        settled: pieces.every((el) => { const cs = getComputedStyle(el); return cs.translate === 'none' && cs.scale === 'none' && cs.opacity === '1'; }),
+        coreOff: Math.max(Math.abs(core.left + core.width / 2 - (grid.left + grid.width / 2)), Math.abs(core.top + core.height / 2 - (grid.top + grid.height / 2))),
+        spills: [...new Set(spills)],
+      };
+    });
+    check('visitor', `${w}px: framework settles whole, leadership exactly at the centre`, whole.inClass && whole.settled && whole.coreOff < 1, JSON.stringify(whole));
+    check('visitor', `${w}px: every domain label sits inside its slice`, whole.spills.length === 0, whole.spills.join(', '));
+    // still a working control once assembled
+    await ap.locator('#framework [data-testid="quadrant-people"]').click();
+    await ap.waitForTimeout(300);
+    const opened = await ap.evaluate(() => /People & Skills/.test(document.querySelector('#framework').innerText) && !!document.querySelector('#framework [data-testid="quadrant-people"]'));
+    check('visitor', `${w}px: selecting a domain still opens its detail`, opened);
+    await ap.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const rp = await ctx.newPage();
+    await rp.goto(BASE + '/playbook', { waitUntil: 'load' });
+    await rp.waitForTimeout(500);
+    const n = await rp.evaluate(() => document.querySelectorAll('.assemble-pending').length);
+    check('visitor', 'reduced motion: the framework is always shown whole', n === 0);
+    await ctx.close();
+  }
+
+  // --- the chart versus the work: drag, keyboard, no shift, no overflow
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const sp = await browser.newPage({ viewport: { width: w, height: h } });
+    await sp.goto(BASE + '/', { waitUntil: 'load' });
+    const fig = sp.locator('[data-testid="chart-vs-work"]');
+    await fig.scrollIntoViewIfNeeded();
+    await sp.waitForTimeout(900);
+    const control = sp.locator('[data-testid="chart-vs-work-control"]');
+    const state = () => sp.evaluate(() => {
+      const f = document.querySelector('[data-testid="chart-vs-work"]');
+      const line = f.querySelector('[data-testid="chart-vs-work-line"]').getBoundingClientRect();
+      const r = f.getBoundingClientRect();
+      return {
+        value: Number(f.querySelector('input').value),
+        clip: f.querySelector('[data-side="chart"]').style.clipPath,
+        lineAt: Math.round(((line.left - r.left) / r.width) * 100),
+        height: Math.round(r.height),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    const start = await state();
+    check('visitor', `${w}px: slider starts in the middle`, start.value === 50 && start.clip === 'inset(0px 50% 0px 0px)' && Math.abs(start.lineAt - 50) <= 1, JSON.stringify(start));
+    const box = await fig.boundingBox();
+    await sp.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3);
+    await sp.mouse.down();
+    await sp.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3, { steps: 10 });
+    await sp.mouse.up();
+    const dragged = await state();
+    check('visitor', `${w}px: dragging moves the line and reveals the work`, dragged.value <= 25 && Math.abs(dragged.lineAt - dragged.value) <= 1 && dragged.clip === `inset(0px ${100 - dragged.value}% 0px 0px)`, JSON.stringify(dragged));
+    await control.focus();
+    await sp.keyboard.press('End');
+    const end = await state();
+    await sp.keyboard.press('Home');
+    const home0 = await state();
+    await sp.keyboard.press('ArrowRight');
+    const step = await state();
+    check('visitor', `${w}px: the keyboard works the slider (End, Home, arrows)`, end.value === 100 && home0.value === 0 && step.value === 1);
+    check('visitor', `${w}px: sliding never changes the layout or overflows`, [start, dragged, end, home0].every((x) => x.height === start.height && x.overflow <= 0), [start, dragged, end, home0].map((x) => x.height).join('/'));
+    const ta = await control.evaluate((el) => getComputedStyle(el).touchAction);
+    check('visitor', `${w}px: vertical page scrolling passes through the slider`, ta === 'pan-y', ta);
+    const focusRing = await sp.evaluate(() => getComputedStyle(document.querySelector('.cvw-grip')).outlineStyle);
+    check('visitor', `${w}px: keyboard focus shows on the grip`, focusRing === 'solid', focusRing);
+    await sp.close();
+  }
+
+  // a deep link lands on content that is already visible
+  {
+    const dp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await dp.goto(`${BASE}/playbook#ai-native`, { waitUntil: 'networkidle' });
+    await dp.waitForTimeout(1500);
+    const op = await dp.evaluate(() => getComputedStyle(document.querySelector('#ai-native h2').parentElement).opacity);
+    check('visitor', 'deep link /playbook#ai-native: the target heading is visible on arrival', op === '1', `opacity ${op}`);
+    await dp.close();
   }
 
   // ===================================================== layer 3: alignment ===

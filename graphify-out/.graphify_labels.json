@@ -1,6 +1,4 @@
 {
-  "1": "index.ts",
-  "2": "profile.ts",
   "3": "constants.ts",
   "4": "compilerOptions",
   "6": "scripts",
@@ -14,6 +12,5 @@
   "28": "DECISIONS.md",
   "51": "run_checks.sh",
   "54": "jest.config.js",
-  "55": "postcss.config.js",
-  "58": "SEO_BASELINE.md — Phase 0 inventory and boundary audit"
+  "55": "postcss.config.js"
 }

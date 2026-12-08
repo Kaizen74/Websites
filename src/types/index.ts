@@ -74,6 +74,11 @@ export interface FrameworkDiagramProps {
   scores?: Partial<DimensionScores>;
   onQuadrantClick?: (quadrant: Quadrant) => void;
   activeQuadrant?: Quadrant | null;
+  /**
+   * Assemble on first view (playbook only): the four domains start slightly
+   * apart and settle around the leadership core. The results view leaves it off.
+   */
+  assemble?: boolean;
 }
 
 // Survey state

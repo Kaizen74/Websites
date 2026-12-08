@@ -113,6 +113,14 @@ Most start from a tool and look for somewhere to use it. I’d start from the
 task: break each role into tasks, decide how much of each a machine should do,
 and keep a person accountable for every judgement that reaches a decision.
 
+Illustrated on the home page with a fictional customer team: its org chart (a
+head of customer operations, a team lead, four analysts and three
+coordinators) beside the same team's work. Every box stays where it was, and
+four of the six tasks have moved on the AI ladder. Manual: approve refunds
+above the limit and coach new team members. Assisted: draft replies to complex
+cases and summarise the week’s cases. Automated: answer routine questions.
+Reinvented: re-key details between systems.
+
 ### When the same work is done five different ways, which differences should stay?
 
 Only the ones that are required, or chosen for a reason someone can still
