@@ -322,6 +322,13 @@ section[id] { scroll-margin-top: 72px; }
   transition-delay: var(--piece-delay, 0ms);
 }
 
+/* Chart-versus-work slider: the native range input is invisible, so its
+   keyboard focus shows on the grip instead. */
+.cvw-control:focus-visible + .cvw-line .cvw-grip {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
 /* Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

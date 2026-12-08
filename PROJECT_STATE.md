@@ -31,7 +31,10 @@ Testing Library. No charting library (plain-div bars). Deploys as a static
   App after the deep-link effect) and `src/components/ReadingProgress.tsx`
   (playbook only). The framework diagram assembles on first view
   (`<FrameworkDiagram assemble>`, `.assemble-*` styles; draft awaiting the
-  operator's approval). Styles in `src/index.css` under `.reveal-*`. Pinned by
+  operator's approval). Styles in `src/index.css` under `.reveal-*`.
+  The chart-versus-work slider (`ChartVsWork.tsx`, data `chartWorkCopy` in
+  `src/data/home.ts`) sits under the three home questions; pinned by
+  `chart-vs-work.test.tsx` and verify-site's slider checks. Pinned by
   `reveal.test.tsx` and verify-site's motion checks.
 - **Two pages (Nov 2026):** `index.html` → `/` and `playbook.html` →
   `/playbook` (Vite multi-page input; Vercel `cleanUrls` + `trailingSlash:

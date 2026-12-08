@@ -66,8 +66,18 @@ for (const id of ['hero', 'questions', 'principles', 'playbook', 'connect', 'abo
 for (const id of ['approach', 'differences', 'framework', 'activators', 'change-levers', 'ai-native']) {
   check('crawler', `home: method section #${id} lives on the playbook, not here`, !home.root.includes(`id="${id}"`));
 }
-const words = home.text.split(' ').length;
-check('crawler', 'home: under 1,700 words in total, FAQ answers included', words < 1700, `${words} words`);
+// The slider's chart side repeats the work side for the visual comparison
+// (hidden from screen readers), so it is not counted twice.
+const chartSide = (() => {
+  const i = home.root.indexOf('data-side="chart"');
+  return i < 0 ? '' : decode(home.root.slice(home.root.lastIndexOf('<div', i), home.root.indexOf('<input', i)));
+})();
+const words = home.text.split(' ').length - (chartSide ? chartSide.split(' ').length : 0);
+check('crawler', 'home: under 1,700 words a reader sees, FAQ answers included', words < 1700, `${words} words`);
+check('crawler', 'home: slider ships both sides as text, the chart side hidden from screen readers',
+  /aria-hidden="true" data-side="chart"/.test(home.root) && /data-side="work"/.test(home.root)
+  && (home.text.match(/Re-key details between systems/g) || []).length === 2 && /REINVENTED|Reinvented/.test(home.text)
+  && /type="range"[^>]*aria-label="Compare the org chart with the work"/.test(home.root));
 check('crawler', 'home: hero names no role, employer or offer',
   !/Strategist|Head of|I help|clients?\b|services?\b|\bhire\b/i.test(sectionText(home, 'hero')) && !/\bSATS\b/.test(sectionText(home, 'hero')));
 for (const phrase of [
@@ -587,6 +597,51 @@ try {
     const n = await rp.evaluate(() => document.querySelectorAll('.assemble-pending').length);
     check('visitor', 'reduced motion: the framework is always shown whole', n === 0);
     await ctx.close();
+  }
+
+  // --- the chart versus the work: drag, keyboard, no shift, no overflow
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const sp = await browser.newPage({ viewport: { width: w, height: h } });
+    await sp.goto(BASE + '/', { waitUntil: 'load' });
+    const fig = sp.locator('[data-testid="chart-vs-work"]');
+    await fig.scrollIntoViewIfNeeded();
+    await sp.waitForTimeout(900);
+    const control = sp.locator('[data-testid="chart-vs-work-control"]');
+    const state = () => sp.evaluate(() => {
+      const f = document.querySelector('[data-testid="chart-vs-work"]');
+      const line = f.querySelector('[data-testid="chart-vs-work-line"]').getBoundingClientRect();
+      const r = f.getBoundingClientRect();
+      return {
+        value: Number(f.querySelector('input').value),
+        clip: f.querySelector('[data-side="chart"]').style.clipPath,
+        lineAt: Math.round(((line.left - r.left) / r.width) * 100),
+        height: Math.round(r.height),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    const start = await state();
+    check('visitor', `${w}px: slider starts in the middle`, start.value === 50 && start.clip === 'inset(0px 50% 0px 0px)' && Math.abs(start.lineAt - 50) <= 1, JSON.stringify(start));
+    const box = await fig.boundingBox();
+    await sp.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3);
+    await sp.mouse.down();
+    await sp.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3, { steps: 10 });
+    await sp.mouse.up();
+    const dragged = await state();
+    check('visitor', `${w}px: dragging moves the line and reveals the work`, dragged.value <= 25 && Math.abs(dragged.lineAt - dragged.value) <= 1 && dragged.clip === `inset(0px ${100 - dragged.value}% 0px 0px)`, JSON.stringify(dragged));
+    await control.focus();
+    await sp.keyboard.press('End');
+    const end = await state();
+    await sp.keyboard.press('Home');
+    const home0 = await state();
+    await sp.keyboard.press('ArrowRight');
+    const step = await state();
+    check('visitor', `${w}px: the keyboard works the slider (End, Home, arrows)`, end.value === 100 && home0.value === 0 && step.value === 1);
+    check('visitor', `${w}px: sliding never changes the layout or overflows`, [start, dragged, end, home0].every((x) => x.height === start.height && x.overflow <= 0), [start, dragged, end, home0].map((x) => x.height).join('/'));
+    const ta = await control.evaluate((el) => getComputedStyle(el).touchAction);
+    check('visitor', `${w}px: vertical page scrolling passes through the slider`, ta === 'pan-y', ta);
+    const focusRing = await sp.evaluate(() => getComputedStyle(document.querySelector('.cvw-grip')).outlineStyle);
+    check('visitor', `${w}px: keyboard focus shows on the grip`, focusRing === 'solid', focusRing);
+    await sp.close();
   }
 
   // a deep link lands on content that is already visible

@@ -1,5 +1,6 @@
 import { SECTION_IDS } from '../constants';
 import { questionsCopy, exploringQuestions } from '../data/home';
+import { ChartVsWork } from './ChartVsWork';
 
 /**
  * Home 01 · What I'm exploring — three questions Eric keeps coming back to,
@@ -69,6 +70,9 @@ export function Questions() {
             </li>
           ))}
         </ol>
+
+        {/* The first question, acted out: drag from the chart to the work */}
+        <ChartVsWork />
       </div>
     </section>
   );

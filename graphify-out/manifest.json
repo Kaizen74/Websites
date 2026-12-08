@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "DECISIONS.md": {
-    "mtime": 1796705147.8472083,
-    "seen": 1796705152.1729205,
-    "ast_hash": "79dc601b4fc9e5f95f6e87ff944cfa66",
+    "mtime": 1796707097.0283046,
+    "seen": 1796707098.5873315,
+    "ast_hash": "3ee21d65e2644ed79e5e627830cef8c6",
     "semantic_hash": ""
   },
   "GUIDE.md": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "PROJECT_STATE.md": {
-    "mtime": 1796705147.8475096,
-    "seen": 1796705152.172924,
-    "ast_hash": "f316459951f3dff724a44a078c667234",
+    "mtime": 1796707097.0286388,
+    "seen": 1796707098.5873563,
+    "ast_hash": "60c3b7ce4f313a37cc5dfb15450dd875",
     "semantic_hash": ""
   },
   "README.md": {
@@ -396,9 +396,9 @@
     "semantic_hash": ""
   },
   "public/llms.txt": {
-    "mtime": 1795139919.2810159,
-    "seen": 1795139960.9508314,
-    "ast_hash": "4e229e5247d75a29b7397bce20775b3c",
+    "mtime": 1796706809.4228792,
+    "seen": 1796707098.5874743,
+    "ast_hash": "58753d821d27e8cf7a480751a3730fda",
     "semantic_hash": ""
   },
   "public/robots.txt": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "scripts/verify-site.mjs": {
-    "mtime": 1796704934.3925796,
-    "seen": 1796705152.1727586,
-    "ast_hash": "94743ee7e9afb770a85f6027aa2582a6",
+    "mtime": 1796706768.7169263,
+    "seen": 1796707098.5863671,
+    "ast_hash": "dbfbb3809bd648d6987b272e7820f1ad",
     "semantic_hash": ""
   },
   "src/__tests__/aeo-approach.test.tsx": {
@@ -636,9 +636,9 @@
     "semantic_hash": ""
   },
   "src/components/Questions.tsx": {
-    "mtime": 1795136076.5540917,
-    "seen": 1795136826.331329,
-    "ast_hash": "b5b32574cc7598b131cab9d339521988",
+    "mtime": 1796705564.628206,
+    "seen": 1796707098.5869658,
+    "ast_hash": "99da78abea5b0f62c72edb7405a6ef0c",
     "semantic_hash": ""
   },
   "src/components/SiteFooter.tsx": {
@@ -648,9 +648,9 @@
     "semantic_hash": ""
   },
   "src/data/home.ts": {
-    "mtime": 1795137561.251158,
-    "seen": 1795137907.0809813,
-    "ast_hash": "a8c242d92d749663df9c3d5c98fbe292",
+    "mtime": 1796705518.1736705,
+    "seen": 1796707098.5870867,
+    "ast_hash": "257c6fb1edec9381dc50e2120dbeafa4",
     "semantic_hash": ""
   },
   "playbook.html": {
@@ -681,6 +681,18 @@
     "mtime": 1796704770.5887656,
     "seen": 1796705152.1729045,
     "ast_hash": "8482f2e1102badadbaa8df3c87537873",
+    "semantic_hash": ""
+  },
+  "src/__tests__/chart-vs-work.test.tsx": {
+    "mtime": 1796706809.4256337,
+    "seen": 1796707098.5864894,
+    "ast_hash": "f2a9f1d1b1459beaf9a273f9b697a7a6",
+    "semantic_hash": ""
+  },
+  "src/components/ChartVsWork.tsx": {
+    "mtime": 1796707051.8500783,
+    "seen": 1796707098.586687,
+    "ast_hash": "00e9570d6dd33281dda501d4f5601f78",
     "semantic_hash": ""
   },
   "package-lock.json": {

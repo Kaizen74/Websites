@@ -189,3 +189,49 @@ export const playbookIndexRows: (Omit<HomeIndexRow, 'href'> & { id: string })[] 
     id: SECTION_IDS.diagnostic,
   },
 ];
+
+/**
+ * The chart-versus-work slider under the three questions. A fictional,
+ * sector-neutral team (boundary rule): the same boxes on both sides; only
+ * the work underneath changes. Rungs use the playbook's AI ladder names.
+ */
+export type LadderRung = 'Manual' | 'Assisted' | 'Automated' | 'Reinvented';
+
+export interface TeamRole {
+  role: string;
+  tasks: { task: string; rung: LadderRung }[];
+}
+
+export const chartWorkCopy = {
+  chartLabel: 'On the chart',
+  workLabel: 'In the work',
+  head: 'Head of customer operations',
+  /** On the chart, every task is simply someone's job */
+  chartTag: 'A person’s job',
+  sliderLabel: 'Compare the org chart with the work',
+  caption:
+    'A fictional customer team. Drag the line to compare its org chart with its work. Every box stays where it was. Four of the six tasks underneath have moved.',
+  roles: [
+    {
+      role: 'Team lead',
+      tasks: [
+        { task: 'Approve refunds above the limit', rung: 'Manual' },
+        { task: 'Coach new team members', rung: 'Manual' },
+      ],
+    },
+    {
+      role: 'Four analysts',
+      tasks: [
+        { task: 'Draft replies to complex cases', rung: 'Assisted' },
+        { task: 'Summarise the week’s cases', rung: 'Assisted' },
+      ],
+    },
+    {
+      role: 'Three coordinators',
+      tasks: [
+        { task: 'Answer routine questions', rung: 'Automated' },
+        { task: 'Re-key details between systems', rung: 'Reinvented' },
+      ],
+    },
+  ] as TeamRole[],
+};
