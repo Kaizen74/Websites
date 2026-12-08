@@ -14,6 +14,8 @@ import { Questions } from './components/Questions';
 import { PlaybookBridge } from './components/PlaybookBridge';
 import { Connect } from './components/Connect';
 import { PlaybookHero } from './components/PlaybookHero';
+import { ReadingProgress } from './components/ReadingProgress';
+import { setupReveal } from './utils/reveal';
 import { Principles } from './components/Principles';
 import { Approach } from './components/Approach';
 import { Differences } from './components/Differences';
@@ -144,6 +146,13 @@ function App({ page = 'home' }: AppProps) {
       window.removeEventListener('load', settle);
     };
   }, [currentView]);
+
+  // Quiet reveals on the two content pages. Declared after the deep-link
+  // effect, so a deep-linked section is already in view and never hidden.
+  useEffect(() => {
+    if (currentView !== 'home') return;
+    return setupReveal(document);
+  }, [currentView, page]);
 
   const handleSurveyComplete = (newResults: DiagnosticResults) => {
     setResults(newResults);
@@ -289,6 +298,7 @@ function App({ page = 'home' }: AppProps) {
   return (
     <div className="min-h-screen">
       <Header />
+      <ReadingProgress />
       <main>
         <PlaybookHero />
         <Principles />

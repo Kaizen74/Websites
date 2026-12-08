@@ -144,6 +144,9 @@ for (const [q, a] of [
 }
 check('crawler', 'playbook: sorter ships in its unanswered state', pb.text.includes('Answer the first question') && !pb.root.includes('aria-pressed="true"'));
 for (const [name, d] of [['home', home], ['playbook', pb]]) {
+  check('crawler', `${name}: shipped HTML hides nothing (no reveal state before the browser runs)`, !/reveal-(pending|in)/.test(d.root));
+}
+for (const [name, d] of [['home', home], ['playbook', pb]]) {
   check('crawler', `${name}: no visitor state baked into HTML`, !/cohort_results|diagnostic_responses/.test(d.root));
 }
 
@@ -462,6 +465,75 @@ try {
       check('visitor', `${w}px ${path}: face (avatar) loaded and on the first screen`, m.faceInFirstScreen);
       await p.close();
     }
+  }
+
+  // --- motion: quiet reveals and the playbook reading line
+  const motionState = (pg) => pg.evaluate(() => {
+    const targets = [...document.querySelectorAll('main section h2')].map((h) => h.parentElement)
+      .concat([...document.querySelectorAll('main section ol.grid > li, main section ul.grid > li, main section dl.grid > div, main section .card, main [data-testid="activator-card"]')]);
+    return {
+      pending: document.querySelectorAll('.reveal-pending').length,
+      hidden: targets.filter((el) => getComputedStyle(el).opacity !== '1'
+        || [...el.children].some((ch) => getComputedStyle(ch).opacity !== '1')).length,
+      heroPending: document.querySelectorAll('#hero .reveal-pending').length,
+      h1Opacity: getComputedStyle(document.querySelector('h1')).opacity,
+      bar: (() => { const b = document.querySelector('[data-testid="reading-progress"] > div'); return b ? b.style.transform : null; })(),
+    };
+  });
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    for (const path of ['/', '/playbook']) {
+      const mp = await browser.newPage({ viewport: { width: w, height: h } });
+      await mp.goto(BASE + path, { waitUntil: 'load' });
+      await mp.evaluate(() => {
+        window.__cls = 0;
+        new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; }))
+          .observe({ type: 'layout-shift', buffered: true });
+      });
+      await mp.waitForTimeout(700);
+      const before = await motionState(mp);
+      check('visitor', `${w}px ${path}: first screen is visible at once (hero never waits)`, before.heroPending === 0 && before.h1Opacity === '1');
+      check('visitor', `${w}px ${path}: below-the-fold headings and cards wait to reveal`, before.pending > 0, `${before.pending} waiting`);
+      // read the page the way a visitor does, a screen at a time
+      for (let i = 0; i < 80; i++) {
+        // instant steps: the page scrolls smoothly, and overlapping smooth scrolls cut each other short
+        const atEnd = await mp.evaluate(() => { window.scrollBy({ top: Math.round(innerHeight * 0.7), behavior: 'instant' }); return innerHeight + scrollY >= document.documentElement.scrollHeight - 2; });
+        await mp.waitForTimeout(90);
+        if (atEnd) break;
+      }
+      await mp.waitForTimeout(1100);
+      const after = await motionState(mp);
+      check('visitor', `${w}px ${path}: every heading and card is fully visible after reading to the end`, after.pending === 0 && after.hidden === 0, `${after.pending} waiting, ${after.hidden} not opaque`);
+      const cls = await mp.evaluate(() => window.__cls);
+      check('visitor', `${w}px ${path}: reveals cause no layout shift (CLS ${cls.toFixed(3)})`, cls < 0.02);
+      if (path === '/playbook') {
+        check('visitor', `${w}px /playbook: reading line starts empty and fills to the end`, before.bar === 'scaleX(0)' && Number((after.bar || '').replace(/[^\d.]/g, '')) > 0.98, `${before.bar} → ${after.bar}`);
+      } else {
+        check('visitor', `${w}px /: no reading line on the home page`, before.bar === null);
+      }
+      await mp.close();
+    }
+  }
+  // reduced motion: nothing ever waits
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    for (const path of ['/', '/playbook']) {
+      const rp = await ctx.newPage();
+      await rp.goto(BASE + path, { waitUntil: 'load' });
+      await rp.waitForTimeout(600);
+      const n = await rp.evaluate(() => document.querySelectorAll('.reveal-pending').length);
+      check('visitor', `${path}: with reduced motion set, nothing is held back`, n === 0, `${n} waiting`);
+      await rp.close();
+    }
+    await ctx.close();
+  }
+  // a deep link lands on content that is already visible
+  {
+    const dp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await dp.goto(`${BASE}/playbook#ai-native`, { waitUntil: 'networkidle' });
+    await dp.waitForTimeout(1500);
+    const op = await dp.evaluate(() => getComputedStyle(document.querySelector('#ai-native h2').parentElement).opacity);
+    check('visitor', 'deep link /playbook#ai-native: the target heading is visible on arrival', op === '1', `opacity ${op}`);
+    await dp.close();
   }
 
   // ===================================================== layer 3: alignment ===
