@@ -36,9 +36,9 @@
     "semantic_hash": "9723d0b0dc0c9f9856dffe76db669e87"
   },
   "src/App.tsx": {
-    "mtime": 1795138302.287393,
-    "seen": 1795138399.536457,
-    "ast_hash": "4f6a4ceffc3b00dbc4ea7c3b9288f792",
+    "mtime": 1796693332.1641781,
+    "seen": 1796693855.8515947,
+    "ast_hash": "3fc84fb78a7382823d7b53f62fcf5467",
     "semantic_hash": ""
   },
   "src/__tests__/alignment/activators-alignment.test.ts": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "DECISIONS.md": {
-    "mtime": 1795139959.3426049,
-    "seen": 1795139960.9508116,
-    "ast_hash": "835a74978e9bdcb4aabdd9fa429a53bf",
+    "mtime": 1796693851.4719954,
+    "seen": 1796693855.8517218,
+    "ast_hash": "b8539c4dfcd22306fbea0e673ce7dd09",
     "semantic_hash": ""
   },
   "GUIDE.md": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "PROJECT_STATE.md": {
-    "mtime": 1795137905.11415,
-    "seen": 1795137907.0810082,
-    "ast_hash": "69fe122a75f35dc5022ccb6f98dcac1b",
+    "mtime": 1796693851.4728968,
+    "seen": 1796693855.8517241,
+    "ast_hash": "d3b8ae2ba06aec36f7b771565997d7c1",
     "semantic_hash": ""
   },
   "README.md": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "scripts/verify-site.mjs": {
-    "mtime": 1795139939.4269125,
-    "seen": 1795139960.950665,
-    "ast_hash": "5e4d1210e66a73a6dca073113e997cd2",
+    "mtime": 1796693793.711201,
+    "seen": 1796693855.8515925,
+    "ast_hash": "6387d1803a490bbf606886faba6a40bb",
     "semantic_hash": ""
   },
   "src/__tests__/aeo-approach.test.tsx": {
@@ -663,6 +663,24 @@
     "mtime": 1795139934.4899476,
     "seen": 1795139960.950699,
     "ast_hash": "185a3654a7d0fdcb50016ca798954221",
+    "semantic_hash": ""
+  },
+  "src/__tests__/reveal.test.tsx": {
+    "mtime": 1796693793.7106874,
+    "seen": 1796693855.851621,
+    "ast_hash": "c662b7c201f0bda416fb159b3571a6f3",
+    "semantic_hash": ""
+  },
+  "src/components/ReadingProgress.tsx": {
+    "mtime": 1796693320.6097977,
+    "seen": 1796693855.851682,
+    "ast_hash": "5d3e4a51d69982c98cd365f3313105db",
+    "semantic_hash": ""
+  },
+  "src/utils/reveal.ts": {
+    "mtime": 1796693793.7094169,
+    "seen": 1796693855.8517094,
+    "ast_hash": "3d7d90a45d6c39d9ac0e71f63bfc32c0",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -295,10 +295,38 @@ section[id] { scroll-margin-top: 72px; }
 }
 .reveal-cell.reveal-in { transition: none; }
 
+/* Framework assembly (src/utils/reveal.ts, playbook only). While pending,
+   the four domains sit slightly apart, the leadership core is small and
+   faint, and the ring and label are hidden; on first view they settle into
+   the whole. Uses the individual translate/scale properties, which compose
+   with each piece's own inline transform instead of replacing it. Same
+   guarantees as the reveals: browser only, below the fold, no layout shift. */
+[data-assemble].assemble-pending [data-piece="quadrant"] {
+  translate: calc(var(--dx) * 6%) calc(var(--dy) * 6%);
+}
+[data-assemble].assemble-pending [data-piece="core"] {
+  scale: .55;
+  opacity: 0;
+}
+[data-assemble] [data-piece="core"] { transform-origin: 0 0; }
+[data-assemble].assemble-pending [data-piece="ring"] {
+  scale: .96;
+  opacity: 0;
+}
+[data-assemble].assemble-pending [data-piece="label"] {
+  translate: 0 -6px;
+  opacity: 0;
+}
+[data-assemble].assemble-in [data-piece] {
+  transition: translate .9s cubic-bezier(.2, .7, .2, 1), scale .7s cubic-bezier(.2, .7, .2, 1), opacity .5s ease;
+  transition-delay: var(--piece-delay, 0ms);
+}
+
 /* Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal-pending, .reveal-cell.reveal-pending > * { opacity: 1; transform: none; }
+  [data-assemble].assemble-pending [data-piece] { translate: none; scale: none; opacity: 1; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
@@ -314,6 +342,7 @@ section[id] { scroll-margin-top: 72px; }
   main { padding-top: 0 !important; }
   .card { break-inside: avoid; }
   .reveal-pending, .reveal-cell.reveal-pending > * { opacity: 1 !important; transform: none !important; }
+  [data-assemble].assemble-pending [data-piece] { translate: none !important; scale: none !important; opacity: 1 !important; }
   * {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

@@ -12,20 +12,23 @@ import { setupReveal, revealTargets } from '../utils/reveal';
 type Callback = (entries: { isIntersecting: boolean; target: Element }[]) => void;
 
 function fakeWindow(opts: { reduce?: boolean; noObserver?: boolean } = {}) {
-  const observed = new Set<Element>();
-  let fire: Callback = () => {};
+  // Which observer watches which element, so each reveal goes to the right one
+  const observed = new Map<Element, Callback>();
+  const options: Record<string, unknown>[] = [];
   class FakeObserver {
-    constructor(cb: Callback) {
-      fire = cb;
+    cb: Callback;
+    constructor(cb: Callback, opts: Record<string, unknown> = {}) {
+      this.cb = cb;
+      options.push(opts);
     }
     observe(el: Element) {
-      observed.add(el);
+      observed.set(el, this.cb);
     }
     unobserve(el: Element) {
       observed.delete(el);
     }
     disconnect() {
-      observed.clear();
+      [...observed].forEach(([el, cb]) => cb === this.cb && observed.delete(el));
     }
   }
   const win = {
@@ -36,7 +39,8 @@ function fakeWindow(opts: { reduce?: boolean; noObserver?: boolean } = {}) {
   return {
     win,
     observed,
-    reveal: (el: Element) => fire([{ isIntersecting: true, target: el }]),
+    options,
+    reveal: (el: Element) => observed.get(el)?.([{ isIntersecting: true, target: el }]),
   };
 }
 
@@ -180,5 +184,77 @@ describe('Reading line', () => {
   test('is absent from the home page', () => {
     render(<App />);
     expect(document.querySelector('[data-testid="reading-progress"]')).toBeNull();
+  });
+});
+
+describe('Framework assembly', () => {
+  function diagramPage(top: number) {
+    const { container } = render(
+      <main>
+        <section>
+          <div data-assemble="" data-top={String(top)} id="diagram">
+            <div data-piece="quadrant" />
+            <div data-piece="core" />
+          </div>
+        </section>
+      </main>
+    );
+    placeAt(container);
+    return container;
+  }
+
+  test('a diagram below the fold starts apart, and settles when well into view', () => {
+    const c = diagramPage(1600);
+    const { win, reveal, options } = fakeWindow();
+    setupReveal(c, { win });
+    const d = c.querySelector('#diagram')!;
+    expect(d.classList.contains('assemble-pending')).toBe(true);
+    // waits until almost half of it is visible, so the reader sees it apart first
+    expect(options).toContainEqual({ threshold: 0.45 });
+    reveal(d);
+    expect(d.classList.contains('assemble-pending')).toBe(false);
+    expect(d.classList.contains('assemble-in')).toBe(true);
+  });
+
+  test('a diagram already on screen (a deep link) is shown whole', () => {
+    const c = diagramPage(200);
+    const { win } = fakeWindow();
+    setupReveal(c, { win });
+    expect(c.querySelector('#diagram')!.classList.contains('assemble-pending')).toBe(false);
+  });
+
+  test('reduced motion shows it whole', () => {
+    const c = diagramPage(1600);
+    const { win } = fakeWindow({ reduce: true });
+    setupReveal(c, { win });
+    expect(c.querySelector('#diagram')!.classList.contains('assemble-pending')).toBe(false);
+  });
+
+  test('cleanup never leaves it apart', () => {
+    const c = diagramPage(1600);
+    const { win } = fakeWindow();
+    setupReveal(c, { win })();
+    expect(c.querySelector('#diagram')!.classList.contains('assemble-pending')).toBe(false);
+  });
+
+  test('only the playbook diagram opts in; the results view stays still', () => {
+    render(<App page="playbook" />);
+    const diagram = document.querySelector('#framework [data-testid="framework-diagram"]')!;
+    expect(diagram.hasAttribute('data-assemble')).toBe(true);
+    expect(diagram.querySelectorAll('[data-piece="quadrant"]')).toHaveLength(4);
+    ['core', 'ring', 'label'].forEach((p) => expect(diagram.querySelector(`[data-piece="${p}"]`)).not.toBeNull());
+    const results = readFileSync(join(__dirname, '..', 'components', 'ResultsDashboard.tsx'), 'utf8');
+    expect(results).toMatch(/<FrameworkDiagram scores=\{dimensionScores\} \/>/);
+  });
+
+  test('styles move pieces with translate/scale only, undone for reduced motion and print', () => {
+    const css = readFileSync(join(__dirname, '..', 'index.css'), 'utf8');
+    const rules = css.match(/\[data-assemble\]\.assemble-pending \[data-piece="[a-z]+"\] \{[^}]*\}/g)!;
+    expect(rules).toHaveLength(4);
+    rules.forEach((r) => expect(r).not.toMatch(/\btransform:/));
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduced).toMatch(/\[data-assemble\]\.assemble-pending \[data-piece\] \{ translate: none; scale: none; opacity: 1; \}/);
+    const print = css.slice(css.indexOf('@media print'));
+    expect(print).toMatch(/\[data-assemble\]\.assemble-pending \[data-piece\] \{ translate: none !important;/);
   });
 });

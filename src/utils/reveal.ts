@@ -54,7 +54,8 @@ export function setupReveal(root: ParentNode = document, opts: RevealOptions = {
 
   const fold = win.innerHeight;
   const pending = revealTargets(root).filter((el) => el.getBoundingClientRect().top >= fold);
-  if (pending.length === 0) return () => {};
+  const assemblies = assembleTargets(root).filter((el) => el.getBoundingClientRect().top >= fold);
+  if (pending.length === 0 && assemblies.length === 0) return () => {};
 
   // Stagger siblings within the same grid so a row of cards arrives in order
   pending.forEach((el) => {
@@ -80,9 +81,33 @@ export function setupReveal(root: ParentNode = document, opts: RevealOptions = {
   );
   pending.forEach((el) => observer.observe(el));
 
+  // The framework diagram waits until it is well into view, so the reader
+  // sees the four domains apart before they settle into one system.
+  assemblies.forEach((el) => el.classList.add('assemble-pending'));
+  const assembler = assemblies.length === 0 ? null : new win.IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target as HTMLElement;
+        el.classList.add('assemble-in');
+        el.classList.remove('assemble-pending');
+        assembler?.unobserve(el);
+      });
+    },
+    { threshold: 0.45 }
+  );
+  assemblies.forEach((el) => assembler?.observe(el));
+
   return () => {
     observer.disconnect();
-    // Never leave anything hidden behind
+    assembler?.disconnect();
+    // Never leave anything hidden or apart
     pending.forEach((el) => el.classList.remove('reveal-pending'));
+    assemblies.forEach((el) => el.classList.remove('assemble-pending'));
   };
+}
+
+/** Diagrams that assemble on first view (opted in with data-assemble) */
+export function assembleTargets(root: ParentNode): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>('main section [data-assemble]'));
 }

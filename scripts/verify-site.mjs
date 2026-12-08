@@ -144,7 +144,7 @@ for (const [q, a] of [
 }
 check('crawler', 'playbook: sorter ships in its unanswered state', pb.text.includes('Answer the first question') && !pb.root.includes('aria-pressed="true"'));
 for (const [name, d] of [['home', home], ['playbook', pb]]) {
-  check('crawler', `${name}: shipped HTML hides nothing (no reveal state before the browser runs)`, !/reveal-(pending|in)/.test(d.root));
+  check('crawler', `${name}: shipped HTML hides nothing (no reveal or assembly state before the browser runs)`, !/reveal-(pending|in)|assemble-(pending|in)/.test(d.root));
 }
 for (const [name, d] of [['home', home], ['playbook', pb]]) {
   check('crawler', `${name}: no visitor state baked into HTML`, !/cohort_results|diagnostic_responses/.test(d.root));
@@ -175,6 +175,7 @@ for (const t of ['Person', 'ProfilePage', 'WebSite', 'ImageObject', 'FAQPage']) 
 for (const t of ['WebPage', 'Article', 'DefinedTermSet', 'ImageObject']) {
   check('crawler', `playbook JSON-LD has ${t}`, pgraph.some((n) => n['@type'] === t));
 }
+check('crawler', 'only the playbook framework opts in to assembling', (pb.root.match(/data-assemble/g) || []).length === 1 && !/data-assemble/.test(home.root));
 check('crawler', 'home JSON-LD no longer claims the Article or DefinedTermSet', !graph.some((n) => ['Article', 'DefinedTermSet'].includes(n['@type'])));
 check('crawler', 'playbook Person is the home page Person, by @id', pnode('Person')['@id'] === node('Person')['@id']);
 const LI = 'https://www.linkedin.com/in/eric-yim-743910';
@@ -526,6 +527,68 @@ try {
     }
     await ctx.close();
   }
+  // --- the framework assembles: apart until well into view, then whole
+  for (const [w, h] of [[1440, 900], [390, 844], [360, 740]]) {
+    const ap = await browser.newPage({ viewport: { width: w, height: h } });
+    await ap.goto(BASE + '/playbook', { waitUntil: 'load' });
+    await ap.evaluate(() => document.fonts.ready);
+    const geo = await ap.evaluate(() => {
+      const r = document.querySelector('#framework [data-assemble]').getBoundingClientRect();
+      return { top: r.top + scrollY, height: r.height };
+    });
+    await ap.evaluate(([g, vh]) => window.scrollTo({ top: g.top - vh + g.height * 0.25, behavior: 'instant' }), [geo, h]);
+    await ap.waitForTimeout(400);
+    const apart = await ap.evaluate(() => {
+      const d = document.querySelector('#framework [data-assemble]');
+      return { pending: d.classList.contains('assemble-pending'),
+        moved: getComputedStyle(d.querySelector('[data-piece="quadrant"]')).translate !== 'none',
+        overflow: document.documentElement.scrollWidth - innerWidth };
+    });
+    check('visitor', `${w}px: framework waits apart until well into view, with no sideways overflow`, apart.pending && apart.moved && apart.overflow <= 0, JSON.stringify(apart));
+    await ap.evaluate(([g, vh]) => window.scrollTo({ top: g.top - (vh - g.height) / 2, behavior: 'instant' }), [geo, h]);
+    await ap.waitForTimeout(1800);
+    const whole = await ap.evaluate(() => {
+      const d = document.querySelector('#framework [data-assemble]');
+      const pieces = [...d.querySelectorAll('[data-piece]')];
+      const core = d.querySelector('[data-piece="core"]').getBoundingClientRect();
+      const grid = d.querySelector('[data-piece="quadrant"]').parentElement.getBoundingClientRect();
+      // every label inside its quarter-disc and clear of the leadership circle
+      const coreR = core.width / 2, cx = core.left + coreR, cy = core.top + coreR;
+      const spills = [];
+      d.querySelectorAll('[data-piece="quadrant"]').forEach((q) => {
+        const r = q.getBoundingClientRect();
+        const inner = { 'quadrant-structure': [r.right, r.bottom], 'quadrant-people': [r.left, r.bottom], 'quadrant-mindset': [r.right, r.top], 'quadrant-process': [r.left, r.top] }[q.dataset.testid];
+        const range = document.createRange(); range.selectNodeContents(q.querySelector('span'));
+        [...range.getClientRects()].forEach((t) => [[t.left, t.top], [t.right, t.top], [t.left, t.bottom], [t.right, t.bottom]].forEach(([x, y]) => {
+          if (Math.hypot(x - inner[0], y - inner[1]) > r.width - 1 || Math.hypot(x - cx, y - cy) < coreR + 1) spills.push(q.dataset.testid);
+        }));
+      });
+      return {
+        inClass: d.classList.contains('assemble-in'),
+        settled: pieces.every((el) => { const cs = getComputedStyle(el); return cs.translate === 'none' && cs.scale === 'none' && cs.opacity === '1'; }),
+        coreOff: Math.max(Math.abs(core.left + core.width / 2 - (grid.left + grid.width / 2)), Math.abs(core.top + core.height / 2 - (grid.top + grid.height / 2))),
+        spills: [...new Set(spills)],
+      };
+    });
+    check('visitor', `${w}px: framework settles whole, leadership exactly at the centre`, whole.inClass && whole.settled && whole.coreOff < 1, JSON.stringify(whole));
+    check('visitor', `${w}px: every domain label sits inside its slice`, whole.spills.length === 0, whole.spills.join(', '));
+    // still a working control once assembled
+    await ap.locator('#framework [data-testid="quadrant-people"]').click();
+    await ap.waitForTimeout(300);
+    const opened = await ap.evaluate(() => /People & Skills/.test(document.querySelector('#framework').innerText) && !!document.querySelector('#framework [data-testid="quadrant-people"]'));
+    check('visitor', `${w}px: selecting a domain still opens its detail`, opened);
+    await ap.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const rp = await ctx.newPage();
+    await rp.goto(BASE + '/playbook', { waitUntil: 'load' });
+    await rp.waitForTimeout(500);
+    const n = await rp.evaluate(() => document.querySelectorAll('.assemble-pending').length);
+    check('visitor', 'reduced motion: the framework is always shown whole', n === 0);
+    await ctx.close();
+  }
+
   // a deep link lands on content that is already visible
   {
     const dp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
